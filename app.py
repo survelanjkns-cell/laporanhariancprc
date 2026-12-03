@@ -943,7 +943,8 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
             prefix = ordinal_words.get(idx, f" Insiden ke-{idx} ialah ") if count > 1 else ""
             
             kej_str = str(item['kejadian']).lower()
-            alamat_str = str(item['alamat']).strip()
+            # Buang 'Selangor' (dan tanda baca) di hujung alamat supaya tidak berulang dengan daerah
+            alamat_str = re.sub(r'[\s,.]*\bselangor\b[\s,.]*$', '', str(item['alamat']).strip(), flags=re.IGNORECASE).strip(' ,.')
             daerah_str = str(item['daerah']).title()
             
             def clean_to_int(v):
