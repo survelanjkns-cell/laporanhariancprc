@@ -232,6 +232,37 @@ def get_malay_date(target_date):
     month_name = months_ms.get(target_date.month, "")
     return f"{target_date.day:02d} {month_name} {target_date.year} ({day_name})"
 
+def get_malay_date_hari(target_date):
+    """Format tarikh dengan hari & tanpa sifar di depan, cth: 1 Disember 2026 (Selasa)"""
+    days_ms = {"Monday": "Isnin", "Tuesday": "Selasa", "Wednesday": "Rabu", "Thursday": "Khamis", "Friday": "Jumaat", "Saturday": "Sabtu", "Sunday": "Ahad"}
+    return f"{get_malay_date_short(target_date)} ({days_ms.get(target_date.strftime('%A'), '')})"
+
+def bina_ayat_wabak_baharu(df_yesterday_list, harian_total, tarikh):
+    """Ayat pembuka bahagian 2.0, cth:
+    'Sebanyak empat (4) wabak baharu telah dilaporkan di negeri Selangor pada 1 Disember 2026 (Selasa),
+     melibatkan tiga (3) wabak HFMD di Gombak dan Petaling serta satu (1) wabak Influenza A & B di Sepang.'"""
+    tarikh_str = get_malay_date_hari(tarikh)
+    if df_yesterday_list:
+        kumpulan = {}
+        for item in df_yesterday_list:
+            nama = format_penyakit_name(item[0])
+            info = kumpulan.setdefault(nama, {'n': 0, 'daerah': []})
+            info['n'] += 1
+            d = str(item[1]).strip().title()
+            if d and d not in info['daerah']:
+                info['daerah'].append(d)
+        bahagian = [f"{format_bkk_number(v['n'])} wabak {nama} di {join_malay(v['daerah'])}"
+                    for nama, v in sorted(kumpulan.items(), key=lambda kv: -kv[1]['n'])]
+        if len(bahagian) > 1:
+            senarai = ", ".join(bahagian[:-1]) + " serta " + bahagian[-1]
+        else:
+            senarai = bahagian[0]
+        jumlah = len(df_yesterday_list)
+        return f"Sebanyak {format_bkk_number(jumlah)} wabak baharu telah dilaporkan di negeri Selangor pada {tarikh_str}, melibatkan {senarai}."
+    if harian_total > 0:
+        return f"Sebanyak {format_bkk_number(harian_total)} wabak baharu telah dilaporkan di negeri Selangor pada {tarikh_str}."
+    return f"Tiada wabak baharu dilaporkan di negeri Selangor pada {tarikh_str}."
+
 def get_malay_date_short(target_date):
     """Format tarikh tanpa hari & tanpa sifar di depan, cth: 13 November 2026"""
     months_ms = {1: "Januari", 2: "Februari", 3: "Mac", 4: "April", 5: "Mei", 6: "Jun",
@@ -490,9 +521,9 @@ def bina_perenggan_pps(pps, penyakit, tarikh, kejadian_wabak=None):
         f"{format_bkk_number(pps['pps_statistik'])} PPS. {kec_str} {wabak_str}"
     )
     p3 = (
-        f"Bilik Gerakan Banjir CPRC JKN Selangor telah dibuka pada {TARIKH_BUKA_BILIK_GERAKAN} bagi memantau "
-        f"perkembangan dan menyelaras respons kesihatan awam di peringkat negeri, manakala "
-        f"Bilik Gerakan Banjir {pkd_str} kekal aktif."
+        f"Bilik Gerakan Banjir CPRC JKN Selangor yang dibuka pada {TARIKH_BUKA_BILIK_GERAKAN} serta "
+        f"Bilik Gerakan Banjir {pkd_str} kekal aktif bagi memantau perkembangan banjir dan "
+        f"menyelaras respons kesihatan awam. Pemantauan kesihatan penghuni PPS diteruskan oleh PKD berkaitan."
     )
     return p2, p3
 
@@ -676,12 +707,13 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     h21 = doc.add_paragraph()
     h21.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY 
     
-    if harian_total == 0:
-        h21_text = f"Jadual di bawah menunjukkan jumlah wabak harian, aktif dan kumulatif di negeri Selangor. Tiada wabak telah direkodkan pada {get_malay_date(yesterday)}. Data input notifikasi wabak yang dilaporkan dalam jadual di bawah adalah berdasarkan pelaporan rasmi PKD kepada CPRC Kebangsaan."
+    ayat_pembuka = bina_ayat_wabak_baharu(df_yesterday_list, harian_total, yesterday)
+    if df_yesterday_list:
+        ayat_jadual = " Jadual 2.1 menunjukkan jumlah wabak harian, aktif dan kumulatif berdasarkan pelaporan rasmi PKD kepada CPRC Kebangsaan, manakala Jadual 2.2 memperincikan wabak baharu yang dilaporkan."
     else:
-        harian_total_str = format_bkk_number(harian_total, is_person=False)
-        h21_text = f"Jadual di bawah menunjukkan jumlah wabak harian, aktif dan kumulatif di negeri Selangor. Sejumlah {harian_total_str} input notifikasi wabak telah direkodkan pada {get_malay_date(yesterday)}. Data input notifikasi wabak yang dilaporkan dalam jadual di bawah adalah berdasarkan pelaporan rasmi PKD kepada CPRC Kebangsaan."
-        
+        ayat_jadual = " Jadual 2.1 menunjukkan jumlah wabak harian, aktif dan kumulatif berdasarkan pelaporan rasmi PKD kepada CPRC Kebangsaan."
+    h21_text = ayat_pembuka + ayat_jadual
+
     apply_font(h21.add_run(h21_text), 11, bold=False)
 
     add_table_title(doc, "Jadual 2.1", "Senarai Notifikasi Wabak")
