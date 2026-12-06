@@ -1458,9 +1458,10 @@ if f1:
                         st.warning("Gagal baca Sheet1!J15 (kejadian wabak di PPS). Ayat ditulis 'xx', sila semak manual.")
                 
                 # --- JADUAL 4.1: range diambil terus dari Google Sheet (A2:M) ---
-                df_bkk_jadual_full = read_gsheet_csv(BKK_SPREADSHEET_ID, "1342717767", header=None, range_val="A2:M")
+                df_bkk_jadual_full = read_gsheet_csv(BKK_SPREADSHEET_ID, "1342717767", header=None, range_val="A2:L")
                 
-                bkk_raw = df_bkk_jadual_full.dropna(how='all').reset_index(drop=True)
+                # Buang baris DAN lajur yang kosong sepenuhnya (supaya lajur lebihan tidak jadi lajur 'nan')
+                bkk_raw = df_bkk_jadual_full.dropna(how='all').dropna(axis=1, how='all').reset_index(drop=True)
                 bkk_raw.columns = bkk_raw.iloc[0]
                 
                 new_cols = []
