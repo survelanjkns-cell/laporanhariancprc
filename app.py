@@ -7,7 +7,7 @@ from docx.shared import Pt, Inches, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
 from docx.oxml import parse_xml
-from docx.oxml.ns import nsdecls
+from docx.oxml.ns import nsdecls, qn
 import urllib.parse
 import io
 import os
@@ -193,6 +193,28 @@ def format_penyakit_name(name):
     if "DYSENTRY" in name_str or "DYSENTERY" in name_str:
         return "Dysentery"
     return name_str.title()
+
+def set_col_widths(table, widths):
+    """Tetapkan lebar lajur secara tetap supaya Word tidak auto-resize (nama penyakit tidak berlipat)."""
+    tbl = table._tbl
+    tblPr = tbl.tblPr
+    for el in tblPr.findall(qn('w:tblLayout')):
+        tblPr.remove(el)
+    tblPr.append(parse_xml(r'<w:tblLayout {} w:type="fixed"/>'.format(nsdecls('w'))))
+    for el in tblPr.findall(qn('w:tblW')):
+        tblPr.remove(el)
+    tblPr.append(parse_xml(r'<w:tblW {} w:w="{}" w:type="dxa"/>'.format(nsdecls('w'), int(sum(widths) / 635))))
+    # Kecilkan padding kiri/kanan sel supaya teks muat tanpa berlipat
+    for el in tblPr.findall(qn('w:tblCellMar')):
+        tblPr.remove(el)
+    tblPr.append(parse_xml(r'<w:tblCellMar {}><w:left w:w="57" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar>'.format(nsdecls('w'))))
+    grid = tbl.tblGrid
+    for gc, w in zip(grid.findall(qn('w:gridCol')), widths):
+        gc.set(qn('w:w'), str(int(w / 635)))
+    for row in table.rows:
+        for idx, cell in enumerate(row.cells):
+            if idx < len(widths):
+                cell.width = int(widths[idx])
 
 def set_cell_background(cell, hex_color):
     shading_elm = parse_xml(r'<w:shd {} w:fill="{}"/>'.format(nsdecls('w'), hex_color))
@@ -650,9 +672,9 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
         apply_font(cell.paragraphs[0].add_run(pkd_map.get(pkd, pkd)), 10, bold=True)
         set_cell_background(cell, "BFDFFF")
     
-    apply_font(h_cells[len(TEMPLATE_PKDS)+1].paragraphs[0].add_run("Jumlah"), 10, bold=True)
+    apply_font(h_cells[len(TEMPLATE_PKDS)+1].paragraphs[0].add_run("Jumlah"), 9, bold=True)
     set_cell_background(h_cells[len(TEMPLATE_PKDS)+1], "FFFF00")
-    apply_font(h_cells[len(TEMPLATE_PKDS)+2].paragraphs[0].add_run("Purata Harian"), 10, bold=True)
+    apply_font(h_cells[len(TEMPLATE_PKDS)+2].paragraphs[0].add_run("Purata Harian"), 9, bold=True)
     set_cell_background(h_cells[len(TEMPLATE_PKDS)+2], "FFC000")
 
     for r_idx, (penyakit, row_data) in enumerate(matrix_df.iterrows()):
@@ -703,6 +725,10 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     avg_total_cell.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
     apply_font(avg_total_cell.paragraphs[0].add_run(format_number_with_comma(matrix_df['Average Harian'].sum())), 8, bold=True)
     set_cell_background(avg_total_cell, "FFC000")
+
+    # Lebar lajur tetap: lajur Penyakit lebih lebar supaya nama tidak berlipat
+    set_col_widths(t1, [content_width * 0.21] + [content_width * 0.067] * len(TEMPLATE_PKDS)
+                   + [content_width * 0.082, content_width * 0.105])
 
     add_pkd_note(doc)
     
@@ -765,6 +791,8 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
         apply_font(f2_cells[i].paragraphs[0].add_run(txt), 8, bold=True)
         set_cell_background(f2_cells[i], "FFFF00")
         f2_cells[i].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    set_col_widths(t2, col_widths_t2)
 
     if df_yesterday_list:
         doc.add_paragraph()
