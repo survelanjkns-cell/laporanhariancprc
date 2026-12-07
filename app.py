@@ -1115,6 +1115,15 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
             elif c_idx == bkk_table_df.shape[1]-1: 
                 set_cell_background(cells[c_idx], "FFFFB3") 
 
+    # Lebar lajur tetap: lajur Insiden/Bencana lebih lebar supaya nama tidak berlipat
+    n_col = len(bkk_table_df.columns)
+    if n_col >= 4:
+        # [Insiden/Bencana] [daerah ...] [Jumlah] [Diisytihar oleh CPRC KKM]
+        w_first, w_jumlah, w_last = 0.24, 0.08, 0.11
+        w_rest = (1 - w_first - w_jumlah - w_last) / (n_col - 3)
+        set_col_widths(t4, [content_width * w_first] + [content_width * w_rest] * (n_col - 3)
+                       + [content_width * w_jumlah, content_width * w_last])
+
     add_bkk_note(doc)
 
     # --- 5.0 Pemantauan Rumor Survelan ---
