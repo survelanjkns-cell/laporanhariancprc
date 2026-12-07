@@ -958,7 +958,7 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     h41 = doc.add_paragraph()
     h41.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY 
 
-    penutup_text = " Jadual 4.1 di bawah menunjukkan jumlah kejadian bencana, kecemasan dan krisis (BKK) yang telah dilaporkan di negeri Selangor pada tahun 2026 mengikut daerah."
+    penutup_text = ""
 
     if is_bkk_empty:
         h41_text = f"Tiada kejadian BKK dilaporkan pada {get_malay_date(yesterday)}.{penutup_text}"
@@ -1036,6 +1036,14 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
             p_pps.paragraph_format.space_before = Pt(0)
             p_pps.paragraph_format.space_after = Pt(6)
             apply_font(p_pps.add_run(teks), 11, bold=False)
+
+    else:
+        h41.paragraph_format.space_after = Pt(6)
+        p_tiada = doc.add_paragraph()
+        p_tiada.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p_tiada.paragraph_format.space_before = Pt(0)
+        p_tiada.paragraph_format.space_after = Pt(6)
+        apply_font(p_tiada.add_run(f"Setakat {get_malay_date_short(today)} jam 10.00 pagi, tiada PPS banjir yang aktif di negeri Selangor."), 11, bold=False)
 
     add_table_title(doc, "Jadual 4.1", "Jumlah Kejadian Bencana, Kecemasan dan Krisis (BKK) di Selangor Pada Tahun 2026 Mengikut Daerah")
     t4 = doc.add_table(rows=len(bkk_table_df) + 1, cols=len(bkk_table_df.columns))
@@ -1247,7 +1255,7 @@ f1 = st.file_uploader("Pilih fail Notifikasi Harian", type=["xlsx", "xls"], labe
 
 # --- KOTAK DATA PPS BANJIR ---
 st.subheader("🌊 Data PPS Banjir (pilihan)")
-st.caption("Tampal data PPS dari sistem. Hanya 9 daerah Selangor akan dikira. Kosongkan jika tiada banjir.")
+st.caption("Tampal data PPS dari sistem. Hanya 9 daerah Selangor akan dikira. Kosongkan jika tiada PPS aktif (laporan akan menyatakan tiada PPS aktif).")
 pps_text = st.text_area(
     "Data PPS", height=180, label_visibility="collapsed",
     placeholder="Nama\tDaerah\tMukim\tBuka\tKapasiti\tMangsa\tKeluarga ..."
@@ -1261,7 +1269,7 @@ if pps_text.strip():
             f"{_pps_preview['mangsa']:,} mangsa | {_pps_preview['keluarga']:,} keluarga"
         )
     else:
-        st.warning("Tiada PPS di Selangor dikesan. Perenggan banjir tidak akan dimasukkan.")
+        st.warning("Tiada PPS di Selangor dikesan. Laporan akan menyatakan tiada PPS banjir yang aktif.")
 
 st.markdown("---")
 
