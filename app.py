@@ -1287,7 +1287,13 @@ if f1:
             try:
                 # --- 1. PEMPROSESAN EXCEL NOTIFIKASI ---
                 engine_type = "xlrd" if f1.name.endswith(".xls") else "openpyxl"
-                df1 = pd.read_excel(f1, engine=engine_type)
+                # Baca tab "Sheet1"; jika tiada, guna tab pertama dan beri amaran
+                xls = pd.ExcelFile(f1, engine=engine_type)
+                nama_tab_enotis = next((t for t in xls.sheet_names if t.strip().lower() == "sheet1"), None)
+                if nama_tab_enotis is None:
+                    nama_tab_enotis = xls.sheet_names[0]
+                    st.warning(f"Tab 'Sheet1' tiada dalam fail. Data dibaca dari tab '{nama_tab_enotis}'.")
+                df1 = pd.read_excel(xls, sheet_name=nama_tab_enotis)
                 df1 = df1[df1['Notifikasi Status'] != 'Abai Notifikasi']
                 df1 = df1[df1['Pejabat Kesihatan'].isin(TEMPLATE_PKDS)]
                 matrix = pd.crosstab(df1['Diagnosis'], df1['Pejabat Kesihatan']).reindex(columns=TEMPLATE_PKDS, fill_value=0)
