@@ -487,11 +487,13 @@ def get_kejadian_wabak_pps():
         return None
 
 def bina_perenggan_pps(pps, penyakit, tarikh, kejadian_wabak=None):
-    if len(pps['daerah']) > 1:
-        daerah_str = join_malay([f"{d} ({pps['per_daerah'][d]})" for d in pps['daerah']])
-    else:
-        daerah_str = join_malay(pps['daerah'])
-    pkd_str = join_malay([f"PKD {d}" for d in pps['daerah']])
+    ada_pps = bool(pps)
+    if ada_pps:
+        if len(pps['daerah']) > 1:
+            daerah_str = join_malay([f"{d} ({pps['per_daerah'][d]})" for d in pps['daerah']])
+        else:
+            daerah_str = join_malay(pps['daerah'])
+        pkd_str = join_malay([f"PKD {d}" for d in pps['daerah']])
 
     if penyakit is None:
         kec_str = "xx kes penyakit berjangkit di PPS yang dilaporkan dalam tarikh pelaporan iaitu xx."
@@ -512,18 +514,26 @@ def bina_perenggan_pps(pps, penyakit, tarikh, kejadian_wabak=None):
     else:
         wabak_str = f"Terdapat {format_bkk_number(kejadian_wabak)} kejadian wabak dilaporkan dalam tempoh pelaporan."
 
+    if ada_pps:
+        status_pps = (
+            f"{format_bkk_number(pps['jumlah_pps'])} PPS aktif di {daerah_str} dengan sekurang-kurangnya "
+            f"{format_number_with_comma(pps['mangsa'])} penghuni daripada "
+            f"{format_number_with_comma(pps['keluarga'])} keluarga berdasarkan statistik "
+            f"{format_bkk_number(pps['pps_statistik'])} PPS."
+        )
+        bg_str = (f"Bilik Gerakan Banjir CPRC JKN Selangor yang dibuka pada {TARIKH_BUKA_BILIK_GERAKAN} serta "
+                  f"Bilik Gerakan Banjir {pkd_str} kekal aktif")
+    else:
+        status_pps = "tiada PPS yang aktif di negeri Selangor."
+        bg_str = f"Bilik Gerakan Banjir CPRC JKN Selangor yang dibuka pada {TARIKH_BUKA_BILIK_GERAKAN} kekal aktif"
+
     p2 = (
         f"Kejadian banjir yang bermula sejak {TARIKH_MULA_BANJIR} masih berterusan. "
-        f"Setakat {get_malay_date_short(tarikh)} jam 10.00 pagi, "
-        f"{format_bkk_number(pps['jumlah_pps'])} PPS aktif di {daerah_str} dengan sekurang-kurangnya "
-        f"{format_number_with_comma(pps['mangsa'])} penghuni daripada "
-        f"{format_number_with_comma(pps['keluarga'])} keluarga berdasarkan statistik "
-        f"{format_bkk_number(pps['pps_statistik'])} PPS. {kec_str} {wabak_str}"
+        f"Setakat {get_malay_date_short(tarikh)} jam 10.00 pagi, {status_pps} {kec_str} {wabak_str}"
     )
     p3 = (
-        f"Bilik Gerakan Banjir CPRC JKN Selangor yang dibuka pada {TARIKH_BUKA_BILIK_GERAKAN} serta "
-        f"Bilik Gerakan Banjir {pkd_str} kekal aktif bagi memantau perkembangan banjir dan "
-        f"menyelaras respons kesihatan awam. Pemantauan kesihatan penghuni PPS diteruskan oleh PKD berkaitan."
+        f"{bg_str} bagi memantau perkembangan banjir dan menyelaras respons kesihatan awam. "
+        f"Pemantauan kesihatan penghuni PPS diteruskan oleh PKD berkaitan."
     )
     return p2, p3
 
@@ -1026,24 +1036,15 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
 
     apply_font(h41.add_run(h41_text), 11, bold=False)
 
-    # --- PERENGGAN 2 & 3: PPS BANJIR (jika data PPS ditampal) ---
-    if pps_info:
-        h41.paragraph_format.space_after = Pt(6)
-        p2_text, p3_text = bina_perenggan_pps(pps_info, penyakit_pps, today, wabak_pps)
-        for teks in (p2_text, p3_text):
-            p_pps = doc.add_paragraph()
-            p_pps.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-            p_pps.paragraph_format.space_before = Pt(0)
-            p_pps.paragraph_format.space_after = Pt(6)
-            apply_font(p_pps.add_run(teks), 11, bold=False)
-
-    else:
-        h41.paragraph_format.space_after = Pt(6)
-        p_tiada = doc.add_paragraph()
-        p_tiada.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p_tiada.paragraph_format.space_before = Pt(0)
-        p_tiada.paragraph_format.space_after = Pt(6)
-        apply_font(p_tiada.add_run(f"Setakat {get_malay_date_short(today)} jam 10.00 pagi, tiada PPS banjir yang aktif di negeri Selangor."), 11, bold=False)
+    # --- PERENGGAN 2 & 3: PPS BANJIR (sentiasa dimasukkan; jika tiada PPS -> 'tiada PPS yang aktif') ---
+    h41.paragraph_format.space_after = Pt(6)
+    p2_text, p3_text = bina_perenggan_pps(pps_info, penyakit_pps, today, wabak_pps)
+    for teks in (p2_text, p3_text):
+        p_pps = doc.add_paragraph()
+        p_pps.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p_pps.paragraph_format.space_before = Pt(0)
+        p_pps.paragraph_format.space_after = Pt(6)
+        apply_font(p_pps.add_run(teks), 11, bold=False)
 
     add_table_title(doc, "Jadual 4.1", "Jumlah Kejadian Bencana, Kecemasan dan Krisis (BKK) di Selangor Pada Tahun 2026 Mengikut Daerah")
     t4 = doc.add_table(rows=len(bkk_table_df) + 1, cols=len(bkk_table_df.columns))
@@ -1457,7 +1458,7 @@ if f1:
                 pps_info = parse_pps_data(pps_text)
                 penyakit_pps = None
                 wabak_pps = None
-                if pps_info:
+                if True:  # dibaca walaupun tiada PPS aktif
                     penyakit_pps = get_penyakit_berjangkit_pps()
                     if penyakit_pps is None:
                         st.warning("Gagal baca Sheet2 (penyakit berjangkit di PPS). Ayat ditulis 'xx', sila semak manual. Pastikan sheet dikongsi 'Anyone with the link'.")
