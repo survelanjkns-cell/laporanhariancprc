@@ -1124,7 +1124,9 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
         set_col_widths(t4, [content_width * w_first] + [content_width * w_rest] * (n_col - 3)
                        + [content_width * w_jumlah, content_width * w_last])
 
-    add_bkk_note(doc)
+    # Nota PK PK / PK KLIA dibuang (lajur tersebut tiada lagi dalam Jadual 4.1); kekalkan jarak sebelum 5.0
+    p_jarak = doc.add_paragraph()
+    p_jarak.paragraph_format.space_after = Pt(30)
 
     # --- 5.0 Pemantauan Rumor Survelan ---
     p5_head = doc.add_paragraph()
