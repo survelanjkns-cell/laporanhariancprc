@@ -1079,10 +1079,12 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     t4.style = 'Table Grid'
     t4.width = content_width 
     
-    h4_col_count = len(bkk_table_df.columns)
+    # Indeks lajur Jumlah (diwarnakan kuning); jika tiada nama 'Jumlah', guna lajur terakhir
+    idx_jumlah = next((i for i, c in enumerate(bkk_table_df.columns) if str(c).strip().lower() == "jumlah"),
+                      len(bkk_table_df.columns) - 1)
     for i, col in enumerate(bkk_table_df.columns):
         cell = t4.rows[0].cells[i]
-        if i < h4_col_count-1: 
+        if i != idx_jumlah: 
             set_cell_background(cell, "BFDFFF")
         else: 
             set_cell_background(cell, "FFFF00") 
@@ -1112,17 +1114,23 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
                 set_cell_background(cells[c_idx], "FFFF00")
             elif c_idx == 0: 
                 set_cell_background(cells[c_idx], "D9E9FF")
-            elif c_idx == bkk_table_df.shape[1]-1: 
-                set_cell_background(cells[c_idx], "FFFFB3") 
+            elif c_idx == idx_jumlah: 
+                set_cell_background(cells[c_idx], "FFFF00") 
 
     # Lebar lajur tetap: lajur Insiden/Bencana lebih lebar supaya nama tidak berlipat
     n_col = len(bkk_table_df.columns)
-    if n_col >= 4:
-        # [Insiden/Bencana] [daerah ...] [Jumlah] [Diisytihar oleh CPRC KKM]
-        w_first, w_jumlah, w_last = 0.24, 0.08, 0.11
-        w_rest = (1 - w_first - w_jumlah - w_last) / (n_col - 3)
-        set_col_widths(t4, [content_width * w_first] + [content_width * w_rest] * (n_col - 3)
-                       + [content_width * w_jumlah, content_width * w_last])
+    if n_col >= 3:
+        # [Insiden/Bencana] [daerah ...] [Jumlah]
+        w_first = 0.24
+        lebar = []
+        for i_c in range(n_col):
+            if i_c == 0:
+                lebar.append(content_width * w_first)
+            elif i_c == idx_jumlah:
+                lebar.append(content_width * 0.09)
+            else:
+                lebar.append(content_width * (1 - w_first - 0.09) / (n_col - 2))
+        set_col_widths(t4, lebar)
 
     # Nota PK PK / PK KLIA dibuang (lajur tersebut tiada lagi dalam Jadual 4.1); kekalkan jarak sebelum 5.0
     p_jarak = doc.add_paragraph()
@@ -1531,6 +1539,9 @@ if f1:
                     'GOMBAK':'GBK','HULU LANGAT':'HL','HULU SELANGOR':'HS','KLANG':'KLG','KUALA LANGAT':'KL','KUALA SELANGOR':'KS','PETALING':'PTG','SABAK BERNAM':'SB','SEPANG':'SPG',
                     'PK P.KLANG': 'PK PK'
                 })
+                # Buang lajur 'Diisytihar oleh CPRC KKM' dari Jadual 4.1
+                bkk_table_final = bkk_table_final[[c for c in bkk_table_final.columns
+                                                   if not re.search(r'diisytihar', str(c), re.IGNORECASE)]]
 
                 # --- 4. JANA DOKUMEN ---
                 doc_out = generate_docx(matrix, col_totals, wabak_df, v_data, bkk_table_final,
