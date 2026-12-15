@@ -549,6 +549,17 @@ def bina_perenggan_pps(pps, penyakit, tarikh, kejadian_wabak=None):
         status_pps = "tiada PPS yang aktif di negeri Selangor."
         bg_str = f"Bilik Gerakan Banjir CPRC JKN Selangor yang dibuka pada {TARIKH_BUKA_BILIK_GERAKAN} kekal aktif"
 
+    if not ada_pps:
+        # Tiada PPS aktif: satu perenggan sahaja
+        p2 = (
+            f"Situasi banjir di negeri Selangor yang bermula sejak {TARIKH_MULA_BANJIR} semakin pulih, "
+            f"dengan tiada PPS aktif setakat {get_malay_date_short(tarikh)}, jam 10.00 pagi. "
+            f"Pemantauan risiko kesihatan pascabanjir dan kesiapsiagaan menghadapi kemungkinan banjir susulan diteruskan. "
+            f"Bilik Gerakan Banjir CPRC JKN Selangor yang dibuka pada {TARIKH_BUKA_BILIK_GERAKAN} kekal aktif "
+            f"bagi memantau perkembangan banjir dan menyelaras respons kesihatan awam."
+        )
+        return p2, None
+
     p2 = (
         f"Kejadian banjir yang bermula sejak {TARIKH_MULA_BANJIR} masih berterusan. "
         f"Setakat {get_malay_date_short(tarikh)} jam 10.00 pagi, {status_pps} {kec_str} {wabak_str}"
@@ -1068,6 +1079,8 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     h41.paragraph_format.space_after = Pt(6)
     p2_text, p3_text = bina_perenggan_pps(pps_info, penyakit_pps, today, wabak_pps)
     for teks in (p2_text, p3_text):
+        if not teks:
+            continue
         p_pps = doc.add_paragraph()
         p_pps.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         p_pps.paragraph_format.space_before = Pt(0)
