@@ -58,6 +58,8 @@ DAERAH_SELANGOR = [
 SHEET_ID_KECEDERAAN = "1mmR26ClNxWDhax92CYGGzOkKVqcXMDLg6gRcfmD_xhQ"
 TARIKH_MULA_BANJIR = "2 November 2026"   # fix
 TARIKH_BUKA_BILIK_GERAKAN = "19 November 2026"   # fix
+# Tarikh Bilik Gerakan Banjir CPRC JKN Selangor ditutup. Kosongkan ("") jika bilik gerakan dibuka semula.
+TARIKH_TUTUP_BILIK_GERAKAN = "18 Disember 2026"
 
 # Terjemahan nama penyakit (Sheet2) ke Bahasa Melayu dalam laporan. Ubah di sini jika perlu.
 # Penyakit di Sheet2 yang TIDAK dikira dalam laporan (bukan lajur kuning). Padan ikut awalan nama (huruf kecil).
@@ -549,8 +551,18 @@ def bina_perenggan_pps(pps, penyakit, tarikh, kejadian_wabak=None):
         status_pps = "tiada PPS yang aktif di negeri Selangor."
         bg_str = f"Bilik Gerakan Banjir CPRC JKN Selangor yang dibuka pada {TARIKH_BUKA_BILIK_GERAKAN} kekal aktif"
 
+    if not ada_pps and TARIKH_TUTUP_BILIK_GERAKAN:
+        # Tiada PPS aktif & Bilik Gerakan sudah ditutup
+        p2 = (
+            f"Tiada PPS aktif di negeri Selangor setakat {get_malay_date_short(tarikh)}, jam 10.00 pagi. "
+            f"Susulan penutupan Bilik Gerakan Banjir CPRC JKN Selangor pada {TARIKH_TUTUP_BILIK_GERAKAN}, "
+            f"pemantauan risiko kesihatan pascabanjir dan kesiapsiagaan menghadapi kemungkinan banjir susulan "
+            f"diteruskan melalui mekanisme survelan rutin."
+        )
+        return p2, None
+
     if not ada_pps:
-        # Tiada PPS aktif: satu perenggan sahaja
+        # Tiada PPS aktif, Bilik Gerakan masih dibuka: satu perenggan sahaja
         p2 = (
             f"Situasi banjir di negeri Selangor yang bermula sejak {TARIKH_MULA_BANJIR} semakin pulih, "
             f"dengan tiada PPS aktif setakat {get_malay_date_short(tarikh)}, jam 10.00 pagi. "
