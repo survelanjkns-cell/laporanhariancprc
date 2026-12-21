@@ -41,6 +41,11 @@ SHEET_ID_WABAK = "1SMu8z0MONnxkduZEaRyVNrEnH7KkvnJ9EjuVxSi3WOY"
 # Kiraan: A=0 ... Z=25, AA=26 ... AN=39 ; CS = (3*26 + 19) - 1 = 96
 IDX_CS = 96
 IDX_AN = 39
+# Lajur tambahan untuk semakan tarikh tamat Diphtheria (0-based): AL = Tarikh Isytihar Wabak, AM = Tempoh Inkubasi
+IDX_ISYTIHAR = 37
+IDX_INKUBASI = 38
+# Penyakit yang tarikh tamatnya disemak semula oleh skrip (padanan nama, huruf kecil) & tempoh inkubasi lalai (hari)
+PENYAKIT_SEMAK_TARIKH_TAMAT = {"diphtheria": 10}
 
 # GID tab "raw" (pilihan, tapi PALING SELAMAT). Buka tab "raw" dalam Google Sheet,
 # salin nombor selepas "#gid=" di URL (contoh: "1234567890") dan letak di bawah.
@@ -184,6 +189,9 @@ def get_msia_time():
 
 def format_penyakit_name(name):
     name_str = str(name).strip().upper()
+    # Seragamkan ejaan Diphtheria (Difteria / Diptheria / Diphteria -> Diphtheria)
+    if re.search(r'DI(F|PH|P)T?H?ERIA', name_str):
+        return "Diphtheria"
     if any(x in name_str for x in ["HIV", "AIDS", "HFMD", "COVID-19"]):
         return name_str
     if "FOOD POISONING" in name_str:
@@ -285,7 +293,7 @@ def bina_ayat_wabak_baharu(df_yesterday_list, harian_total, tarikh):
         return f"Sebanyak {format_bkk_number(jumlah)} wabak baharu telah dilaporkan di negeri Selangor pada {tarikh_str}, melibatkan {senarai}."
     if harian_total > 0:
         return f"Sebanyak {format_bkk_number(harian_total)} wabak baharu telah dilaporkan di negeri Selangor pada {tarikh_str}."
-    return f"Tiada wabak baharu dilaporkan di negeri Selangor pada {tarikh_str}."
+    return f"Tiada wabak baharu direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}."
 
 def get_malay_date_short(target_date):
     """Format tarikh tanpa hari & tanpa sifar di depan, cth: 13 November 2026"""
@@ -1404,6 +1412,8 @@ if f1:
                     raw_an_series = df_raw.iloc[:, IDX_AN].copy()
                 else:
                     raw_an_series = pd.Series([None] * len(df_raw), index=df_raw.index)
+                raw_isytihar_series = df_raw.iloc[:, IDX_ISYTIHAR].copy() if df_raw.shape[1] > IDX_ISYTIHAR else pd.Series([None] * len(df_raw), index=df_raw.index)
+                raw_inkubasi_series = df_raw.iloc[:, IDX_INKUBASI].copy() if df_raw.shape[1] > IDX_INKUBASI else pd.Series([None] * len(df_raw), index=df_raw.index)
 
                 col_A_raw = df_raw.columns[0]
                 df_raw[col_A_raw] = df_raw[col_A_raw].astype(str).str.replace(r'\s+', ' ', regex=True).str.strip()
@@ -1419,10 +1429,28 @@ if f1:
                 # HELPER COLUMN: tarikh tamat yang digunakan untuk tentukan wabak aktif
                 #  - CS kosong  -> ambil AN
                 #  - CS ada     -> ambil CS
+                df_raw['_Tarikh Isytihar'] = parse_date_col(raw_isytihar_series)
+                df_raw['_Tempoh Inkubasi'] = raw_inkubasi_series.astype(str)
+                _pny_col = 'PENYAKIT' if 'PENYAKIT' in df_raw.columns else find_col(df_raw, ['PENYAKIT'])
+
                 def tentukan_tarikh_tamat(row):
                     cs = row['Tarikh Sebenar Tamat Wabak']
                     an = row['Tarikh Wabak Dijangka Tamat']
-                    return an if pd.isna(cs) else cs
+                    if pd.notna(cs):
+                        return cs
+                    # Semakan khas (setakat ini Diphtheria sahaja):
+                    # jika Tarikh Sebenar Tamat kosong dan Tarikh Dijangka Tamat kosong / terlalu awal,
+                    # guna Tarikh Isytihar + 2 x tempoh inkubasi.
+                    nama = format_penyakit_name(row[_pny_col]).lower() if _pny_col else ""
+                    if nama in PENYAKIT_SEMAK_TARIKH_TAMAT:
+                        m = re.search(r'(\d+)\s*hari', str(row['_Tempoh Inkubasi']), re.IGNORECASE)
+                        inkubasi = int(m.group(1)) if m else PENYAKIT_SEMAK_TARIKH_TAMAT[nama]
+                        isytihar = row['_Tarikh Isytihar']
+                        if pd.notna(isytihar):
+                            tamat_kiraan = isytihar + timedelta(days=2 * inkubasi)
+                            if pd.isna(an) or an < tamat_kiraan:
+                                return tamat_kiraan
+                    return an
 
                 df_raw['Tarikh Tamat Efektif'] = df_raw.apply(tentukan_tarikh_tamat, axis=1)
 
@@ -1439,6 +1467,9 @@ if f1:
                 
                 if col_kes and col_dedah:
                     df_yesterday_list = df_yesterday[['PENYAKIT', 'DAERAH (HURUF BESAR)', col_alamat, col_kategori, col_kes, col_dedah]].values.tolist()
+                    for _item in df_yesterday_list:
+                        if re.search(r'DI(F|PH|P)T?H?ERIA', str(_item[0]).upper()):
+                            _item[0] = "Diphtheria"
                 else:
                     df_yesterday_list = []
 
@@ -1454,7 +1485,13 @@ if f1:
                 if 'PENYAKIT' in df_raw_filt.columns:
                     df_raw_filt['PENYAKIT'] = df_raw_filt['PENYAKIT'].fillna("(Tiada Nama Penyakit)")
                 
-                def group_inf(n): return "ILI/ Influenza" if any(x in str(n).upper() for x in ["INFLUENZA", "ILI"]) else n
+                def group_inf(n):
+                    if any(x in str(n).upper() for x in ["INFLUENZA", "ILI"]):
+                        return "ILI/ Influenza"
+                    # Seragamkan ejaan Diphtheria (sheet guna 'Difteria')
+                    if re.search(r'DI(F|PH|P)T?H?ERIA', str(n).upper()):
+                        return "Diphtheria"
+                    return n
                 
                 df2_filt['PENYAKIT'] = df2_filt['PENYAKIT'].apply(group_inf)
                 
@@ -1482,6 +1519,10 @@ if f1:
                 df_raw_filt['AKTIF_FLAG'] = df_raw_filt['Tarikh Tamat Efektif'].apply(
                     lambda t: bool(pd.notna(t) and t >= today)
                 )
+                # Wabak yang dilaporkan pada hari ini (selepas 11.59pm semalam) belum masuk tempoh laporan:
+                # tidak dikira aktif. Baris yang timestamp-nya gagal diparse tetap dikira.
+                dilapor_selepas = df_raw_filt['Timestamp_Date'].apply(lambda t: bool(pd.notna(t) and t > yesterday))
+                df_raw_filt.loc[dilapor_selepas, 'AKTIF_FLAG'] = False
 
                 for d in all_diseases:
                     if pd.isna(d) or str(d).strip() == "": continue
