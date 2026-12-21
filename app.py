@@ -1454,6 +1454,19 @@ if f1:
 
                 df_raw['Tarikh Tamat Efektif'] = df_raw.apply(tentukan_tarikh_tamat, axis=1)
 
+                # Tarikh wabak MULA dimasukkan (dari tab 'lock', ikut baris yang sama dengan tab 'raw').
+                # Lajur A tab 'raw' ialah timestamp KEMASKINI TERAKHIR, jadi tidak sesuai untuk tentukan bila wabak dilaporkan.
+                def _kunci(df_, i):
+                    try:
+                        return (str(df_.at[i, 'PENYAKIT']).strip().lower(), str(df_.at[i, 'DAERAH (HURUF BESAR)']).strip().lower())
+                    except Exception:
+                        return None
+                tarikh_masuk_lock = {}
+                for _i in df2.index:
+                    _t = df2.at[_i, 'Timestamp_Date']
+                    if pd.notna(_t):
+                        tarikh_masuk_lock[_i] = (_kunci(df2, _i), _t)
+
                 df2 = df2.dropna(subset=['Timestamp_Date'])
                 # Sheet 'raw': JANGAN gugurkan baris yang tarikh notifikasinya gagal diparse,
                 # kerana status aktif hanya bergantung pada lajur CS / AN.
@@ -1521,7 +1534,14 @@ if f1:
                 )
                 # Wabak yang dilaporkan pada hari ini (selepas 11.59pm semalam) belum masuk tempoh laporan:
                 # tidak dikira aktif. Baris yang timestamp-nya gagal diparse tetap dikira.
-                dilapor_selepas = df_raw_filt['Timestamp_Date'].apply(lambda t: bool(pd.notna(t) and t > yesterday))
+                def _tarikh_masuk(i):
+                    # Guna tarikh dari tab 'lock' jika baris sama (penyakit & daerah sepadan); jika tidak, guna timestamp 'raw'
+                    if i in tarikh_masuk_lock and tarikh_masuk_lock[i][0] == _kunci(df_raw, i):  # nama asal (sebelum diseragamkan)
+                        return tarikh_masuk_lock[i][1]
+                    return df_raw_filt.at[i, 'Timestamp_Date']
+                dilapor_selepas = pd.Series(
+                    [bool(pd.notna(t) and t > yesterday) for t in (_tarikh_masuk(i) for i in df_raw_filt.index)],
+                    index=df_raw_filt.index)
                 df_raw_filt.loc[dilapor_selepas, 'AKTIF_FLAG'] = False
 
                 for d in all_diseases:
