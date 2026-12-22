@@ -271,7 +271,7 @@ def get_malay_date_hari(target_date):
 
 def bina_ayat_wabak_baharu(df_yesterday_list, harian_total, tarikh):
     """Ayat pembuka bahagian 2.0, cth:
-    'Sebanyak empat (4) wabak baharu telah dilaporkan di negeri Selangor pada 1 Disember 2026 (Selasa),
+    'Sebanyak empat (4) wabak baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada 1 Disember 2026 (Selasa),
      melibatkan tiga (3) wabak HFMD di Gombak dan Petaling serta satu (1) wabak Influenza A & B di Sepang.'"""
     tarikh_str = get_malay_date_hari(tarikh)
     if df_yesterday_list:
@@ -290,9 +290,9 @@ def bina_ayat_wabak_baharu(df_yesterday_list, harian_total, tarikh):
         else:
             senarai = bahagian[0]
         jumlah = len(df_yesterday_list)
-        return f"Sebanyak {format_bkk_number(jumlah)} wabak baharu telah dilaporkan di negeri Selangor pada {tarikh_str}, melibatkan {senarai}."
+        return f"Sebanyak {format_bkk_number(jumlah)} wabak baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}, melibatkan {senarai}."
     if harian_total > 0:
-        return f"Sebanyak {format_bkk_number(harian_total)} wabak baharu telah dilaporkan di negeri Selangor pada {tarikh_str}."
+        return f"Sebanyak {format_bkk_number(harian_total)} wabak baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}."
     return f"Tiada wabak baharu direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}."
 
 def get_malay_date_short(target_date):
@@ -629,6 +629,7 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
 
     # --- KOTAK HIJAU ---
     info_table = doc.add_table(rows=2, cols=2)
+    info_table.style = 'Table Grid'  # sempadan hitam
     info_table.alignment = WD_TABLE_ALIGNMENT.CENTER
     info_table.autofit = False
 
@@ -779,7 +780,7 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     
     ayat_pembuka = bina_ayat_wabak_baharu(df_yesterday_list, harian_total, yesterday)
     if df_yesterday_list:
-        ayat_jadual = " Jadual 2.1 menunjukkan jumlah wabak harian, aktif dan kumulatif berdasarkan pelaporan rasmi PKD kepada CPRC Kebangsaan, manakala Jadual 2.2 memperincikan wabak baharu yang dilaporkan."
+        ayat_jadual = " Jadual 2.1 menunjukkan jumlah wabak harian, aktif dan kumulatif berdasarkan pelaporan rasmi PKD kepada CPRC Kebangsaan, manakala Jadual 2.2 memperincikan wabak baharu yang direkodkan."
     else:
         ayat_jadual = " Jadual 2.1 menunjukkan jumlah wabak harian, aktif dan kumulatif berdasarkan pelaporan rasmi PKD kepada CPRC Kebangsaan."
     h21_text = ayat_pembuka + ayat_jadual
@@ -1033,7 +1034,7 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     penutup_text = ""
 
     if is_bkk_empty:
-        h41_text = f"Tiada kejadian BKK dilaporkan pada {get_malay_date(yesterday)}.{penutup_text}"
+        h41_text = f"Tiada kejadian BKK baharu dilaporkan pada {get_malay_date(yesterday)}.{penutup_text}"
     else:
         count = len(bkk_details)
         count_str = format_bkk_number(count, is_person=False)
