@@ -306,10 +306,10 @@ def apply_font(run, size, bold=True):
     run.font.size = Pt(size)
     run.bold = bold
 
-def add_table_title(doc, label, title):
+def add_table_title(doc, label, title, space_before=12):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.space_before = Pt(12)
+    p.paragraph_format.space_before = Pt(space_before)
     run_label = p.add_run(f"{label} : ")
     apply_font(run_label, 11, bold=True)
     run_title = p.add_run(title)
@@ -319,11 +319,11 @@ def add_table_title(doc, label, title):
 def add_pkd_note(doc):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.space_before = Pt(8)
-    p.paragraph_format.space_after = Pt(8)
+    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_after = Pt(6)
     p.paragraph_format.line_spacing = 1.15
 
-    run_main = p.add_run("*Nota :\n")
+    run_main = p.add_run("Nota :\n")
     apply_font(run_main, 8, bold=True)
 
     senarai_daerah = [
@@ -607,6 +607,7 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
         p_logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run_logo = p_logo.add_run()
         run_logo.add_picture(logo_path, width=Inches(1.8))
+        p_logo.paragraph_format.space_after = Pt(6)
 
     titles = [
         "LAPORAN HARIAN KEJADIAN BENCANA, WABAK, KECEMASAN, KRISIS (BWKK)",
@@ -646,16 +647,16 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     p_tarikh.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_tarikh.paragraph_format.space_before = Pt(6)
     p_tarikh.paragraph_format.space_after = Pt(2)
-    run_tarikh = p_tarikh.add_run(f"Tarikh : {get_malay_date(today)}")
-    apply_font(run_tarikh, 11, bold=True)
+    run_tarikh = p_tarikh.add_run(f"Tarikh: {get_malay_date(today)}")
+    apply_font(run_tarikh, 10, bold=True)
 
     cell_epi = info_table.cell(0, 1)
     p_epi = cell_epi.paragraphs[0]
     p_epi.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_epi.paragraph_format.space_before = Pt(6)
     p_epi.paragraph_format.space_after = Pt(2)
-    run_epi = p_epi.add_run(f"Minggu Epidemiologi : {get_epi_week(today)}")
-    apply_font(run_epi, 11, bold=True)
+    run_epi = p_epi.add_run(f"Minggu Epidemiologi: {get_epi_week(today)}")
+    apply_font(run_epi, 10, bold=True)
 
     cell_nota = info_table.cell(1, 0)
     cell_nota.merge(info_table.cell(1, 1))
@@ -669,12 +670,14 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     ayat_baris2 = f"Dimuat turun dan disemak pada {get_malay_date(today)}, jam 8.00 pagi"
     
     run_nota = p_nota.add_run(ayat_baris1 + ayat_baris2)
-    apply_font(run_nota, 11, bold=True)
+    apply_font(run_nota, 10, bold=True)
 
-    doc.add_paragraph().paragraph_format.space_after = Pt(12)
+    # Jarak dirapatkan supaya Jadual 1.1 dan Nota muat dalam halaman 1
+    doc.add_paragraph().paragraph_format.space_after = Pt(0)
 
     # --- 1.0 Ringkasan Laporan Input e-Notifikasi ---
     p1_head = doc.add_paragraph()
+    p1_head.paragraph_format.space_after = Pt(0)
     apply_font(p1_head.add_run("1.0 Ringkasan Laporan Input e-Notifikasi"), 11, bold=True)
     
     total_notifications = int(col_sums['Grand Total'])
@@ -683,7 +686,7 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     h11_text = f"Jadual di bawah menunjukkan jumlah input e-Notifikasi di negeri Selangor yang direkodkan pada {get_malay_date(yesterday)}. Sejumlah {format_number_with_comma(total_notifications)} input notifikasi diterima pada tarikh tersebut dengan pecahan mengikut penyakit seperti dalam Jadual 1.1."
     apply_font(h11.add_run(h11_text), 11, bold=False)
 
-    add_table_title(doc, "Jadual 1.1", "Jumlah Input e-Notifikasi")
+    add_table_title(doc, "Jadual 1.1", "Jumlah Input e-Notifikasi", space_before=18)
     t1 = doc.add_table(rows=len(matrix_df) + 2, cols=len(TEMPLATE_PKDS) + 3)
     t1.style = 'Table Grid'
     t1.width = content_width 
@@ -705,7 +708,7 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     
     apply_font(h_cells[len(TEMPLATE_PKDS)+1].paragraphs[0].add_run("Jumlah"), 9, bold=True)
     set_cell_background(h_cells[len(TEMPLATE_PKDS)+1], "FFFF00")
-    apply_font(h_cells[len(TEMPLATE_PKDS)+2].paragraphs[0].add_run("Purata Harian"), 9, bold=True)
+    apply_font(h_cells[len(TEMPLATE_PKDS)+2].paragraphs[0].add_run("Purata Harian\n(2025)"), 9, bold=True)
     set_cell_background(h_cells[len(TEMPLATE_PKDS)+2], "FFC000")
 
     for r_idx, (penyakit, row_data) in enumerate(matrix_df.iterrows()):
@@ -758,8 +761,8 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     set_cell_background(avg_total_cell, "FFC000")
 
     # Lebar lajur tetap: lajur Penyakit lebih lebar supaya nama tidak berlipat
-    set_col_widths(t1, [content_width * 0.21] + [content_width * 0.067] * len(TEMPLATE_PKDS)
-                   + [content_width * 0.082, content_width * 0.105])
+    set_col_widths(t1, [content_width * 0.21] + [content_width * 0.0615] * len(TEMPLATE_PKDS)
+                   + [content_width * 0.09, content_width * 0.1465])
 
     add_pkd_note(doc)
     
