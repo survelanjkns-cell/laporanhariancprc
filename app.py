@@ -767,11 +767,11 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
 
     add_pkd_note(doc)
     
-    # --- 2.0 Ringkasan Laporan Notifikasi Wabak ---
+    # --- 2.0 Ringkasan Laporan Wabak Bukan Vektor ---
     p2_head = doc.add_paragraph()
     p2_head.paragraph_format.page_break_before = True 
     p2_head.paragraph_format.space_before = Pt(12)
-    apply_font(p2_head.add_run("2.0 Ringkasan Laporan Notifikasi Wabak"), 11, bold=True)
+    apply_font(p2_head.add_run("2.0 Ringkasan Laporan Wabak Bukan Vektor"), 11, bold=True)
     
     harian_total = int(wabak_df['HARIAN'].sum()) if not wabak_df.empty else 0
     
@@ -787,7 +787,7 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
 
     apply_font(h21.add_run(h21_text), 11, bold=False)
 
-    add_table_title(doc, "Jadual 2.1", "Senarai Notifikasi Wabak")
+    add_table_title(doc, "Jadual 2.1", "Senarai Notifikasi Wabak Bukan Vektor")
     t2 = doc.add_table(rows=len(wabak_df) + 2, cols=4)
     t2.style = 'Table Grid'
     t2.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -832,7 +832,7 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     if df_yesterday_list:
         doc.add_paragraph()
         tarikh_semalam_str = get_malay_date(yesterday)
-        add_table_title(doc, "Jadual 2.2", f"Senarai Wabak Yang Dilaporkan pada {tarikh_semalam_str}")
+        add_table_title(doc, "Jadual 2.2", f"Senarai Wabak Bukan Vektor Yang Dilaporkan pada {tarikh_semalam_str}")
         
         t21 = doc.add_table(rows=1, cols=5)
         t21.style = 'Table Grid'
