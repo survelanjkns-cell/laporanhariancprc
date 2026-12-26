@@ -271,7 +271,7 @@ def get_malay_date_hari(target_date):
 
 def bina_ayat_wabak_baharu(df_yesterday_list, harian_total, tarikh):
     """Ayat pembuka bahagian 2.0, cth:
-    'Sebanyak empat (4) wabak baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada 1 Disember 2026 (Selasa),
+    'Sebanyak empat (4) wabak bukan vektor baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada 1 Disember 2026 (Selasa),
      melibatkan tiga (3) wabak HFMD di Gombak dan Petaling serta satu (1) wabak Influenza A & B di Sepang.'"""
     tarikh_str = get_malay_date_hari(tarikh)
     if df_yesterday_list:
@@ -290,10 +290,10 @@ def bina_ayat_wabak_baharu(df_yesterday_list, harian_total, tarikh):
         else:
             senarai = bahagian[0]
         jumlah = len(df_yesterday_list)
-        return f"Sebanyak {format_bkk_number(jumlah)} wabak baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}, melibatkan {senarai}."
+        return f"Sebanyak {format_bkk_number(jumlah)} wabak bukan vektor baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}, melibatkan {senarai}."
     if harian_total > 0:
-        return f"Sebanyak {format_bkk_number(harian_total)} wabak baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}."
-    return f"Tiada wabak baharu direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}."
+        return f"Sebanyak {format_bkk_number(harian_total)} wabak bukan vektor baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}."
+    return f"Tiada wabak bukan vektor baharu di negeri Selangor direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}."
 
 def get_malay_date_short(target_date):
     """Format tarikh tanpa hari & tanpa sifar di depan, cth: 13 November 2026"""
@@ -903,8 +903,8 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     apply_font(p3_head.add_run("3.0 Ringkasan Laporan Wabak Vektor"), 11, bold=True)
     
     try: 
-        val_sum = float(vector_df.iloc[-1, 1]) + float(vector_df.iloc[-1, 3]) + float(vector_df.iloc[-1, 5])
-        xx_v = int(val_sum)
+        # Jumlah lajur Harian semua penyakit vektor (baris Jumlah)
+        xx_v = int(sum(safe_float(str(vector_df.iloc[-1, c]).replace(',', '')) for c in range(1, vector_df.shape[1], 2)))
     except: 
         xx_v = 0
     
@@ -920,34 +920,38 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     apply_font(h31.add_run(h31_text), 11, bold=False)
 
     add_table_title(doc, "Jadual 3.1", "Senarai Notifikasi Wabak Vektor")
-    t3 = doc.add_table(rows=len(vector_df) + 2, cols=7)
+    penyakit_vektor = ["Denggi", "Malaria", "Chikungunya", "Zika"][:(vector_df.shape[1] - 1) // 2]
+    n_col_v = 1 + 2 * len(penyakit_vektor)
+    t3 = doc.add_table(rows=len(vector_df) + 2, cols=n_col_v)
     t3.style = 'Table Grid'
     t3.width = content_width 
     t3.allow_autofit = False  
 
-    col_widths_v = [content_width * 0.25, content_width * 0.125, content_width * 0.125, content_width * 0.125, content_width * 0.125, content_width * 0.125, content_width * 0.125]
-    
+    # Daerah 20%; selebihnya dibahagi sama antara penyakit (Kumulatif lebih lebar daripada Harian)
+    lebar_penyakit = 0.80 / len(penyakit_vektor)
+    col_widths_v = [content_width * 0.20] + [content_width * lebar_penyakit * x for _ in penyakit_vektor for x in (0.43, 0.57)]
+    set_col_widths(t3, col_widths_v)  # sebelum sel digabung
+
     h3_r1 = t3.rows[0].cells
     h3_r1[0].merge(t3.rows[1].cells[0]).text = "Daerah"
-    h3_r1[1].merge(h3_r1[2]).text = "Denggi"
-    h3_r1[3].merge(h3_r1[4]).text = "Malaria"
-    h3_r1[5].merge(h3_r1[6]).text = "Chikungunya"
-    
-    for i in [0, 1, 3, 5]:
+    for k, nama_v in enumerate(penyakit_vektor):
+        h3_r1[1 + 2 * k].merge(h3_r1[2 + 2 * k]).text = nama_v
+
+    for i in [0] + list(range(1, n_col_v, 2)):
         cell = h3_r1[i]
         set_cell_background(cell, "BFDFFF")
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
         if i == 0: cell.width = col_widths_v[0]
-        else: cell.width = col_widths_v[i] + col_widths_v[i+1]
+        else: cell.width = int(col_widths_v[i] + col_widths_v[i+1])
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         if p.runs: apply_font(p.runs[0], 10, bold=True)
         else: apply_font(p.add_run(cell.text), 10, bold=True)
 
     h3_r2 = t3.rows[1].cells
-    for i in range(1, 7):
+    for i in range(1, n_col_v):
         h3_r2[i].text = "Harian" if i % 2 != 0 else "Kumulatif"
-        h3_r2[i].width = col_widths_v[i]
+        h3_r2[i].width = int(col_widths_v[i])
         set_cell_background(h3_r2[i], "BFDFFF")
         h3_r2[i].vertical_alignment = WD_ALIGN_VERTICAL.CENTER
         p = h3_r2[i].paragraphs[0]
@@ -958,9 +962,9 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
         row_cells = t3.rows[i+2].cells
         is_jumlah_row = str(vector_df.iloc[i, 0]).strip().upper() == "JUMLAH"
         
-        for j in range(7):
+        for j in range(n_col_v):
             val = vector_df.iloc[i, j]
-            row_cells[j].width = col_widths_v[j]
+            row_cells[j].width = int(col_widths_v[j])
             if pd.isna(val) or str(val).lower() == "nan": display_val = "-"
             elif j == 0: 
                 display_val = "Jumlah" if is_jumlah_row else str(val).title()
@@ -1578,7 +1582,7 @@ if f1:
                 # --- 3. PEMPROSESAN DATA GOOGLE SHEET BKK & VECTOR ---
                 raw_gs = read_gsheet_csv(SHEET_ID, GID, header=None)
                 mask_v = raw_gs.apply(lambda r: r.astype(str).str.contains('Petaling').any(), axis=1)
-                v_data = raw_gs.iloc[mask_v.idxmax() : mask_v.idxmax() + 11, 13:20]
+                v_data = raw_gs.iloc[mask_v.idxmax() : mask_v.idxmax() + 11, 13:22]  # N:V (Daerah, Denggi, Malaria, Chikungunya, Zika)
                 v_data = v_data.dropna(how='all')
                 v_data = v_data[~v_data.iloc[:, 0].astype(str).str.lower().str.contains('nan')]
                 v_data = v_data[~v_data.iloc[:, 0].astype(str).str.lower().str.contains('dari tarikh|tarikh')]
