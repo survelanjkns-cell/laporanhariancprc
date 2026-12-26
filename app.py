@@ -295,6 +295,42 @@ def bina_ayat_wabak_baharu(df_yesterday_list, harian_total, tarikh):
         return f"Sebanyak {format_bkk_number(harian_total)} wabak bukan vektor baharu di negeri Selangor telah direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}."
     return f"Tiada wabak bukan vektor baharu di negeri Selangor direkodkan dalam sistem pelaporan rasmi pada {tarikh_str}."
 
+# Turutan penyakit dalam jadual vektor (setiap satu ada lajur Harian & Kumulatif)
+PENYAKIT_VEKTOR = ["Denggi", "Malaria", "Chikungunya", "Zika"]
+
+def bina_ayat_wabak_vektor(vector_df, tarikh):
+    """Ayat pecahan wabak vektor bahagian 3.0, cth:
+    'Sebanyak 36 wabak vektor baharu telah dilaporkan pada 24 Disember 2026 (Khamis),
+     melibatkan 35 wabak Denggi dan satu (1) wabak Zika di Gombak.'
+    Daerah disebut untuk semua penyakit kecuali Denggi (terlalu banyak daerah)."""
+    def nombor(v):
+        return int(safe_float(str(v).replace(',', '')))
+
+    bahagian, jumlah = [], 0
+    for k, nama in enumerate(PENYAKIT_VEKTOR[:(vector_df.shape[1] - 1) // 2]):
+        n, daerah = 0, []
+        for _, baris in vector_df.iterrows():
+            nama_daerah = str(baris.iloc[0]).strip()
+            bil = nombor(baris.iloc[1 + 2 * k])
+            if nama_daerah.upper() == "JUMLAH":
+                n = bil
+            elif bil > 0:
+                daerah.append(nama_daerah.title())
+        if n > 0:
+            jumlah += n
+            lokasi = f" di {join_malay(daerah)}" if nama != "Denggi" and daerah else ""
+            bahagian.append(f"{format_bkk_number(n)} wabak {nama}{lokasi}")
+
+    tarikh_str = get_malay_date_hari(tarikh)
+    if not bahagian:
+        return f"Tiada wabak vektor baharu dilaporkan pada {tarikh_str}."
+    # Guna 'serta' jika ada lebih satu penyakit dan daerah disenaraikan dengan 'dan'
+    if len(bahagian) > 1 and any(" dan " in b for b in bahagian):
+        senarai = ", ".join(bahagian[:-1]) + " serta " + bahagian[-1]
+    else:
+        senarai = join_malay(bahagian)
+    return f"Sebanyak {format_bkk_number(jumlah)} wabak vektor baharu telah dilaporkan pada {tarikh_str}, melibatkan {senarai}."
+
 def get_malay_date_short(target_date):
     """Format tarikh tanpa hari & tanpa sifar di depan, cth: 13 November 2026"""
     months_ms = {1: "Januari", 2: "Februari", 3: "Mac", 4: "April", 5: "Mei", 6: "Jun",
@@ -902,25 +938,17 @@ def generate_docx(matrix_df, col_sums, wabak_df, vector_df, bkk_table_df, is_bkk
     p3_head = doc.add_paragraph()
     apply_font(p3_head.add_run("3.0 Ringkasan Laporan Wabak Vektor"), 11, bold=True)
     
-    try: 
-        # Jumlah lajur Harian semua penyakit vektor (baris Jumlah)
-        xx_v = int(sum(safe_float(str(vector_df.iloc[-1, c]).replace(',', '')) for c in range(1, vector_df.shape[1], 2)))
-    except: 
-        xx_v = 0
-    
-    if xx_v == 0:
-        teks_vektor_awal = "Tiada notifikasi"
-    else:
-        xx_v_display = format_bkk_number(xx_v, is_person=False)
-        teks_vektor_awal = f"Sebanyak {xx_v_display} notifikasi"
-        
-    h31 = doc.add_paragraph()
-    h31.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY 
-    h31_text = f"Jadual di bawah menunjukkan jumlah wabak vektor harian dan kumulatif di negeri Selangor. {teks_vektor_awal} wabak vektor telah direkodkan pada {get_malay_date(yesterday)} dengan pecahan mengikut penyakit seperti dalam Jadual 3.1. Rajah 3.1 pula menunjukkan tren kes mingguan denggi yang didaftarkan dari tahun 2025 hingga kini."
-    apply_font(h31.add_run(h31_text), 11, bold=False)
+    ayat_vektor = bina_ayat_wabak_vektor(vector_df, yesterday)
+    for teks_v in (
+        f"Jadual di bawah menunjukkan jumlah wabak vektor harian dan kumulatif di negeri Selangor. {ayat_vektor}",
+        "Rajah 3.1 pula menunjukkan tren kes mingguan Denggi yang didaftarkan dari tahun 2025 hingga kini.",
+    ):
+        h31 = doc.add_paragraph()
+        h31.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        apply_font(h31.add_run(teks_v), 11, bold=False)
 
     add_table_title(doc, "Jadual 3.1", "Senarai Notifikasi Wabak Vektor")
-    penyakit_vektor = ["Denggi", "Malaria", "Chikungunya", "Zika"][:(vector_df.shape[1] - 1) // 2]
+    penyakit_vektor = PENYAKIT_VEKTOR[:(vector_df.shape[1] - 1) // 2]
     n_col_v = 1 + 2 * len(penyakit_vektor)
     t3 = doc.add_table(rows=len(vector_df) + 2, cols=n_col_v)
     t3.style = 'Table Grid'
