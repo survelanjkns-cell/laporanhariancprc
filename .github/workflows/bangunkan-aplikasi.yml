@@ -1,0 +1,66 @@
+# Buka aplikasi Streamlit setiap pagi supaya ia sudah hidup sebelum waktu kerja.
+# (Streamlit Community Cloud menidurkan aplikasi selepas 12 jam tanpa pelawat.)
+# Untuk hentikan: tab Actions > "Bangunkan aplikasi" > ... > Disable workflow.
+name: Bangunkan aplikasi
+
+on:
+  schedule:
+    - cron: "17 22 * * *"   # 22:17 UTC = 6:17 pagi waktu Malaysia
+  workflow_dispatch:         # butang "Run workflow" untuk jalankan secara manual
+
+permissions: {}
+
+jobs:
+  bangun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Buka aplikasi
+        env:
+          APP_URL: https://laporanhariancprc-5qssmavwszgc3shuz3f7vr.streamlit.app/
+          TEKS_SIAP: Jana Laporan Harian CPRC Selangor
+        shell: python
+        run: |
+          import os, re, sys, time
+          from playwright.sync_api import sync_playwright
+
+          url, teks = os.environ["APP_URL"], os.environ["TEKS_SIAP"]
+
+          def ada_teks(page):
+              # Aplikasi dipaparkan dalam iframe, jadi semak semua frame
+              for f in page.frames:
+                  try:
+                      if f.get_by_text(teks).first.is_visible():
+                          return True
+                  except Exception:
+                      pass
+              return False
+
+          with sync_playwright() as p:
+              page = p.chromium.launch().new_page()
+              for cubaan in range(1, 13):
+                  try:
+                      page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                  except Exception as e:
+                      print(f"Cubaan {cubaan}: gagal buka ({type(e).__name__})")
+                      time.sleep(20)
+                      continue
+                  tamat = time.time() + 90
+                  while time.time() < tamat:
+                      if ada_teks(page):
+                          time.sleep(10)
+                          print(f"Aplikasi sudah hidup (cubaan {cubaan}).")
+                          sys.exit(0)
+                      butang = page.get_by_role("button", name=re.compile("get this app back up", re.I))
+                      if butang.count():
+                          print("Aplikasi sedang tidur, menekan butang bangun...")
+                          butang.first.click()
+                      time.sleep(5)
+                  print(f"Cubaan {cubaan}: belum siap, buka semula.")
+          sys.exit("Aplikasi tidak hidup selepas 12 cubaan.")
